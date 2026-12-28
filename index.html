@@ -1,0 +1,375 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090d17">
+<title>PHEA Multi Downloader</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#090d17;
+ color:#f4f7ff;
+ font-family:Arial,sans-serif;
+ padding:20px;
+}
+.container{max-width:650px;margin:auto}
+header{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ margin:12px 0 30px;
+}
+.logo{
+ font-size:23px;
+ font-weight:800;
+ color:#00e5ee;
+}
+.tag{font-size:11px;color:#8d9aaa}
+h1{font-size:25px;margin-bottom:8px}
+.sub{color:#8e9bad;font-size:14px}
+.card{
+ background:#151c2b;
+ border:1px solid #293348;
+ border-radius:17px;
+ padding:18px;
+ margin-top:20px;
+}
+.label{font-size:13px;color:#aab6c9}
+input{
+ width:100%;
+ background:#0c1220;
+ border:1px solid #344158;
+ color:white;
+ padding:16px;
+ border-radius:12px;
+ margin-top:12px;
+ outline:none;
+ font-size:14px;
+}
+input:focus{border-color:#00dce8}
+button{
+ border:0;
+ border-radius:12px;
+ padding:14px;
+ font-weight:bold;
+ cursor:pointer;
+}
+.primary{
+ background:#00dce8;
+ color:#06121a;
+ width:100%;
+ margin-top:13px;
+ font-size:15px;
+}
+.secondary{
+ background:#26334a;
+ color:white;
+ width:100%;
+ margin-top:10px;
+}
+.status{
+ background:#0d1524;
+ border-radius:12px;
+ padding:14px;
+ margin-top:15px;
+ color:#aab6c9;
+ font-size:13px;
+ line-height:1.7;
+ overflow-wrap:anywhere;
+}
+video{
+ width:100%;
+ border-radius:12px;
+ margin-top:15px;
+ background:#000;
+ max-height:350px;
+}
+.history-item{
+ padding:12px 0;
+ border-bottom:1px solid #293348;
+ font-size:12px;
+ overflow-wrap:anywhere;
+ color:#aab6c9;
+}
+.history-item a{color:#00dce8}
+.footer{
+ text-align:center;
+ color:#65738a;
+ font-size:11px;
+ padding:30px 0;
+}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+ <div>
+  <div class="logo">PHEA DOWNLOADER</div>
+  <div class="tag">MULTI-SOURCE VIDEO MANAGER</div>
+ </div>
+ <div>⚡</div>
+</header>
+
+<h1>Video Downloader</h1>
+<div class="sub">
+Manage and download videos you are authorized to access.
+</div>
+
+<div class="card">
+ <div class="label">VIDEO SOURCE URL</div>
+
+ <input
+  id="url"
+  type="url"
+  placeholder="Paste video URL here..."
+  autocomplete="url"
+ >
+
+ <button class="primary" onclick="analyze()">
+  ANALYZE URL →
+ </button>
+
+ <div id="status" class="status">
+  Waiting for URL...
+ </div>
+
+ <video id="preview" controls class="hidden"></video>
+
+ <button id="download" class="primary hidden"
+ onclick="downloadVideo()">
+  DOWNLOAD VIDEO
+ </button>
+
+ <button class="secondary" onclick="clearAll()">
+  CLEAR
+ </button>
+</div>
+
+<div class="card">
+ <h3>Supported Sources</h3>
+ <div class="status">
+  🎬 Direct video URLs<br>
+  🌐 Authorized video hosting<br>
+  🔗 Custom media links<br>
+  <br>
+  Platform connectors require
+  authorized API access.
+ </div>
+</div>
+
+<div class="card">
+ <h3>Download History</h3>
+ <div id="history">
+  <div class="sub">No history yet.</div>
+ </div>
+ <button class="secondary" onclick="clearHistory()">
+  CLEAR HISTORY
+ </button>
+</div>
+
+<div class="footer">
+ PHEA MULTI-DOWNLOADER<br>
+ Version 1.0.0
+</div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let currentURL = "";
+let isDirectVideo = false;
+
+function analyze(){
+ const value = $("url").value.trim();
+
+ $("preview").classList.add("hidden");
+ $("download").classList.add("hidden");
+ currentURL = "";
+ isDirectVideo = false;
+
+ if(!value){
+  show("Please enter a video URL.");
+  return;
+ }
+
+ let parsed;
+
+ try{
+  parsed = new URL(value);
+ }catch{
+  show("Invalid URL. Please check your link.");
+  return;
+ }
+
+ if(!["http:","https:"].includes(parsed.protocol)){
+  show("Only HTTP and HTTPS URLs are supported.");
+  return;
+ }
+
+ const host = parsed.hostname.toLowerCase();
+
+ const platforms = [
+  {name:"DramaBox",domains:["dramabox.com"]},
+  {name:"Hongguo",domains:["hongguo.com","hongguoduanju.com"]},
+  {name:"BeePlaylet",domains:["beeplaylet.com"]}
+ ];
+
+ let source = "Other Website";
+
+ for(const p of platforms){
+  if(p.domains.some(d=>host===d || host.endsWith("."+d))){
+   source = p.name;
+   break;
+  }
+ }
+
+ const extension =
+  /\.(mp4|webm|ogg|mov|m4v)$/i.test(parsed.pathname);
+
+ const media = /\.(mp4|webm|ogg)$/i.test(parsed.pathname);
+
+ if(source !== "Other Website"){
+  show(
+   "Source detected: "+source+
+   "\n\nThis platform requires an authorized API connector. "+
+   "A page URL is not a direct video file."
+  );
+  return;
+ }
+
+ if(!extension){
+  show(
+   "URL is valid.\n"+
+   "However, this is not a recognized direct video file URL.\n"+
+   "A supported media URL is required."
+  );
+  return;
+ }
+
+ currentURL = parsed.href;
+ isDirectVideo = true;
+
+ $("preview").src = currentURL;
+ $("preview").classList.remove("hidden");
+ $("download").classList.remove("hidden");
+
+ show("URL validated.\nDirect media link detected.\nSource: "+host);
+
+ saveHistory(currentURL);
+}
+
+function show(message){
+ $("status").textContent = message;
+}
+
+async function downloadVideo(){
+ if(!currentURL || !isDirectVideo)return;
+
+ show("Preparing download...");
+
+ try{
+  const response = await fetch(currentURL);
+
+  if(!response.ok)throw new Error("Download unavailable");
+
+  const blob = await response.blob();
+
+  if(!blob.type.startsWith("video/")){
+   throw new Error("Not a video file");
+  }
+
+  const objectURL = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+
+  a.href = objectURL;
+  a.download = "phea-video";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(objectURL),60000);
+
+  show("Download started.");
+
+ }catch(error){
+  show(
+   "Browser cannot download this file directly. "+
+   "The server may block cross-origin requests. "+
+   "Try opening the video and use its available browser controls."
+  );
+
+  window.open(currentURL,"_blank");
+ }
+}
+
+function saveHistory(url){
+ let list = JSON.parse(
+  localStorage.getItem("phea_history") || "[]"
+ );
+
+ if(!list.includes(url)){
+  list.unshift(url);
+  list = list.slice(0,20);
+ }
+
+ localStorage.setItem("phea_history",JSON.stringify(list));
+ renderHistory();
+}
+
+function renderHistory(){
+ const list = JSON.parse(
+  localStorage.getItem("phea_history") || "[]"
+ );
+
+ $("history").innerHTML = "";
+
+ if(!list.length){
+  $("history").textContent = "No history yet.";
+  return;
+ }
+
+ list.forEach(url=>{
+  const div = document.createElement("div");
+  div.className = "history-item";
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = url;
+
+  div.appendChild(link);
+  $("history").appendChild(div);
+ });
+}
+
+function clearAll(){
+ $("url").value = "";
+ $("preview").pause();
+ $("preview").removeAttribute("src");
+ $("preview").load();
+ $("preview").classList.add("hidden");
+ $("download").classList.add("hidden");
+ currentURL = "";
+ isDirectVideo = false;
+ show("Waiting for URL...");
+}
+
+function clearHistory(){
+ localStorage.removeItem("phea_history");
+ renderHistory();
+}
+
+renderHistory();
+</script>
+
+</body>
+</html>
